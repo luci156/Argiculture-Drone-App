@@ -12,6 +12,9 @@ import {
   Eye, Plus, X, SlidersHorizontal, TriangleAlert, LocateFixed, Sun, Moon
 } from "lucide-react";
 
+import { FlightPlannerModal, FlightPlanData } from "./components/FlightPlannerModal";
+import { ActiveDronesMap } from "./components/ActiveDronesMap";
+
 // ─── Data ────────────────────────────────────────────────────────────────────
 
 const initialDrones = [
@@ -1126,6 +1129,39 @@ export default function App() {
   const [takeoffDroneId, setTakeoffDroneId] = useState<string | null>(null);
   const [checkedSteps, setCheckedSteps] = useState<boolean[]>([false, false, false, false]);
 
+  const [isPlannerOpen, setIsPlannerOpen] = useState(false);
+
+  const handleDeployFlightPlan = (plan: FlightPlanData) => {
+    setDrones((prev) =>
+      prev.map((d) =>
+        d.id === plan.droneId
+          ? {
+              ...d,
+              status: "active",
+              mission: `Phun thuốc (${plan.algorithm.toUpperCase()})`,
+              battery: 100,
+              tank: 100,
+              altitude: plan.altitude,
+              speed: plan.speed,
+              field: plan.fieldName,
+              coverage: 0,
+            }
+          : d
+      )
+    );
+
+    setAlertsState((prev) => [
+      {
+        id: Date.now().toString(),
+        type: "success",
+        title: `Kích hoạt kế hoạch bay ${plan.droneId}`,
+        time: "Vừa xong",
+        desc: `Kế hoạch bay tự động thuật toán ${plan.algorithm.toUpperCase()} (${plan.calculatedArea} ha, ${plan.fluidLiters}L) tại ${plan.fieldName} đã được triển khai thành công.`,
+      },
+      ...prev,
+    ]);
+  };
+
   useEffect(() => {
     setCheckedSteps([false, false, false, false]);
   }, [takeoffDroneId]);
@@ -1608,78 +1644,13 @@ export default function App() {
               {/* Mid row: NDVI Map + Drone Panel */}
               <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 340px" }}>
 
-                {/* NDVI Field Map */}
-                <div className="bg-card border border-border rounded-lg overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                    <div>
-                      <div className="font-['Barlow_Condensed'] font-bold text-base text-foreground tracking-wide">BẢN ĐỒ CHỈ SỐ NDVI</div>
-                      <div className="font-['DM_Mono'] text-xs text-muted-foreground">Chỉ số thực vật NDVI · Tổng hợp thời gian thực</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button className="flex items-center gap-1.5 px-2.5 py-1 bg-secondary border border-border rounded font-['DM_Mono'] text-xs text-muted-foreground hover:text-foreground transition-colors">
-                        <RefreshCw size={11} /> Làm mới
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="p-4">
-                    {/* Grid map */}
-                    <div
-                      className="w-full rounded overflow-hidden"
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(10, 1fr)",
-                        gap: "2px",
-                        background: "#0e1a0e",
-                        padding: "4px",
-                        aspectRatio: "10/8",
-                      }}
-                    >
-                      {ndviGrid.map((val, i) => (
-                        <div
-                          key={i}
-                          onMouseEnter={() => setHoveredCell(i)}
-                          onMouseLeave={() => setHoveredCell(null)}
-                          title={`NDVI: ${val.toFixed(2)}`}
-                          className="rounded-sm transition-all duration-150 cursor-crosshair"
-                          style={{
-                            background: ndviColor(val),
-                            opacity: hoveredCell === i ? 1 : 0.85,
-                            transform: hoveredCell === i ? "scale(1.1)" : "scale(1)",
-                          }}
-                        />
-                      ))}
-                    </div>
-
-                    {/* Legend */}
-                    <div className="flex items-center gap-4 mt-3">
-                      <span className="font-['DM_Mono'] text-xs text-muted-foreground">NDVI:</span>
-                      {[
-                        { color: "#4ade80", label: "Rất tốt ≥0.75" },
-                        { color: "#86efac", label: "Tốt ≥0.65" },
-                        { color: "#fbbf24", label: "Trung bình ≥0.55" },
-                        { color: "#fb923c", label: "Yếu/Sâu bệnh ≥0.45" },
-                        { color: "#f87171", label: "Kém <0.45" },
-                      ].map(({ color, label }) => (
-                        <div key={label} className="flex items-center gap-1">
-                          <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ background: color }} />
-                          <span className="font-['DM_Mono'] text-[10px] text-muted-foreground">{label}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Drone position indicators */}
-                    <div className="mt-3 flex items-center gap-3 flex-wrap">
-                      <span className="font-['DM_Mono'] text-xs text-muted-foreground">Vị trí hoạt động:</span>
-                      {drones.filter(d => d.status === "active").map(d => (
-                        <div key={d.id} className="flex items-center gap-1.5 px-2 py-0.5 bg-[rgba(123,252,69,0.08)] border border-[rgba(123,252,69,0.15)] rounded">
-                          <div className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                          <span className="font-['DM_Mono'] text-[10px] text-primary">{d.id}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                {/* Active Tactical Drones Radar Map */}
+                <ActiveDronesMap
+                  drones={drones}
+                  onSelectDrone={(id) => setSelectedDrone(id)}
+                  selectedDroneId={selectedDrone}
+                  onOpenFlightPlanner={() => setIsPlannerOpen(true)}
+                />
 
                 {/* Drone Fleet Panel */}
                 <div className="bg-card border border-border rounded-lg overflow-hidden flex flex-col">
@@ -1917,7 +1888,10 @@ export default function App() {
                   <h2 className="font-['Barlow_Condensed'] text-2xl font-bold text-foreground tracking-wide">NHIỆM VỤ ĐANG HOẠT ĐỘNG</h2>
                   <p className="font-['DM_Mono'] text-xs text-muted-foreground">Hôm nay · 07/07/2026</p>
                 </div>
-                <button className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded font-['Barlow_Condensed'] font-semibold tracking-wide hover:opacity-90 transition-opacity">
+                <button
+                  onClick={() => setIsPlannerOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded font-['Barlow_Condensed'] font-semibold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
+                >
                   <Plus size={14} /> Lập Kế Hoạch Bay
                 </button>
               </div>
@@ -2408,6 +2382,13 @@ export default function App() {
           </div>
         );
       })()}
+
+      <FlightPlannerModal
+        isOpen={isPlannerOpen}
+        onClose={() => setIsPlannerOpen(false)}
+        onDeploy={handleDeployFlightPlan}
+        availableDrones={drones}
+      />
     </div>
   );
 }
